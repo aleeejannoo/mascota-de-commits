@@ -1,0 +1,17 @@
+.hh.........hh.
+.hhhh.....hhhh.
+...hhh...hhh...
+.....hh.hh.....
+......hhh......
+....#######....
+..##--ooooo##..
+.#--ooooooooo#.
+.#-ooooooooo+#.
+#oooooooooooo+#
+#oooooooooooo+#
+##oooooooooo+##
+#o#oo-----oo#o#
+#o#o-------+#o#
+.##o-------+##.
+..###########..
+..####...####..

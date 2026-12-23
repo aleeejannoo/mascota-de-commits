@@ -1,0 +1,58 @@
+# Comi, la mascota que come commits
+
+![Comi, de pie sobre mis contribuciones de GitHub](mascota.svg)
+
+Comi vive encima de mi gráfico de contribuciones de GitHub. Come cuando hago commits, crece con los meses y va perdiendo el color si la dejo sin comer. Una tarea de GitHub Actions la vuelve a dibujar cada 6 horas.
+
+## Cómo es su vida
+
+Un bocado es una contribución de las que GitHub pinta en verde: commits, pull requests, issues y revisiones de código. Su etapa depende de los bocados del último año.
+
+| Huevo | Bebé, desde 1 bocado |
+|---|---|
+| ![Huevo](galeria/huevo.svg) | ![Bebé](galeria/bebe.svg) |
+
+| Joven, desde 50 | Adulta, desde 250 |
+|---|---|
+| ![Joven](galeria/joven.svg) | ![Adulta](galeria/adulta.svg) |
+
+Su ánimo depende de cuánto hace que no come:
+
+| Hambrienta, a los 2 días | Triste, a los 4 |
+|---|---|
+| ![Hambrienta](galeria/hambrienta.svg) | ![Triste](galeria/triste.svg) |
+
+A los 10 días se queda dormida y del todo gris, pero nunca se muere: el siguiente commit la despierta.
+
+## Adopta una
+
+1. Haz un fork de este repositorio.
+2. Entra en la pestaña **Actions** de tu fork y activa las tareas, que vienen apagadas. Después abre **Dar de comer a la mascota** y pulsa **Run workflow**.
+3. Pega esta línea en el [README de tu perfil](https://docs.github.com/es/account-and-profile/how-tos/profile-customization/managing-your-profile-readme) cambiando `TU_USUARIO`:
+
+   ```md
+   ![Mi mascota](https://raw.githubusercontent.com/TU_USUARIO/mascota-de-commits/main/mascota.svg)
+   ```
+
+## Hazla tuya
+
+- **Nombre y ritmo de crecimiento:** en `config.json`.
+- **Aspecto:** los archivos de `dibujos/` son texto y cada letra es un cuadradito de un color. Los colores están al principio de `dibujar.py`. Esta es la cabeza de la bebé:
+
+  ```
+  .......hh....
+  ......hhh....
+  ......h......
+  ....#####....
+  ..##--ooo##..
+  ```
+
+- **Carácter:** sus frases y los días que aguanta sin comer están en `mascota.py`.
+
+Para probar tus cambios sin conexión, ejecuta `python galeria.py` y abre `galeria/index.html`: verás todos los estados con datos inventados. Las pruebas se pasan con `python -m unittest`. Hace falta Python 3.10 o posterior y nada más.
+
+La tarea guarda la mascota con un commit propio, así que haz `git pull` antes de subir tus cambios.
+
+## Si no come
+
+GitHub [solo cuenta un commit](https://docs.github.com/es/account-and-profile/how-tos/contribution-settings/troubleshooting-missing-contributions) si está en la rama principal, no es de un fork y lleva un correo que tengas en tu cuenta. Puede tardar hasta 24 horas en aparecer. Los de repositorios privados cuentan si [los muestras en tu perfil](https://docs.github.com/es/account-and-profile/how-tos/contribution-settings/manage-visibility-settings-for-private-contributions-and-achievements).

@@ -1,0 +1,34 @@
+name: Dar de comer a la mascota
+
+on:
+  schedule:
+    - cron: "17 */6 * * *" # cada 6 horas; GitHub puede retrasarse un poco
+  push:
+    branches: [main]
+    paths: ["*.py", "config.json", "dibujos/**", ".github/workflows/mascota.yml"]
+  workflow_dispatch: # añade el botón "Run workflow" en la pestaña Actions
+
+permissions:
+  contents: write # para poder guardar mascota.svg
+
+concurrency: mascota
+
+jobs:
+  alimentar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Dibujar la mascota y guardarla si ha cambiado
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mensaje="$(python3 mascota.py)"
+          echo "$mensaje"
+          git add mascota.svg
+          git diff --cached --quiet && exit 0
+          # Firma el bot y no tú: así estos commits no cuentan como comida.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "$mensaje"
+          git pull --rebase
+          git push

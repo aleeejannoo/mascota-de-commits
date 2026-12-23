@@ -1,0 +1,13 @@
+....###....
+..##bbb##..
+.#bbbbbbb#.
+.#boobbbb#.
+#bboobbbbb#
+#bbbbbboob#
+#bbbbbboob#
+#boobbbbbb#
+#boobbbbb-#
+#bbbbbbb--#
+.#bbboo--#.
+..##-oo##..
+....###....

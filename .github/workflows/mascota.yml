@@ -21,14 +21,23 @@ jobs:
       - name: Dibujar la mascota y guardarla si ha cambiado
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          USUARIO: ${{ github.repository_owner }}
+          CORREO: ${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com
         run: |
           mensaje="$(python3 mascota.py)"
           echo "$mensaje"
+          mv mascota.svg "$RUNNER_TEMP"
+          # Estos commits van a tu nombre, pero en una rama aparte: GitHub solo cuenta
+          # los de la rama principal, así que la mascota no puede alimentarse sola.
+          if git fetch --depth 1 origin tarjeta; then
+            git switch -c tarjeta FETCH_HEAD
+          else
+            git switch --orphan tarjeta # la primera vez la rama aún no existe
+          fi
+          mv "$RUNNER_TEMP/mascota.svg" .
           git add mascota.svg
           git diff --cached --quiet && exit 0
-          # Firma el bot y no tú: así estos commits no cuentan como comida.
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "$USUARIO"
+          git config user.email "$CORREO"
           git commit -m "$mensaje"
-          git pull --rebase
-          git push
+          git push origin tarjeta

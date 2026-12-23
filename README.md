@@ -1,6 +1,6 @@
 # Comi, la mascota que come commits
 
-![Comi, de pie sobre mis contribuciones de GitHub](mascota.svg)
+![Comi, de pie sobre mis contribuciones de GitHub](../tarjeta/mascota.svg)
 
 Comi vive encima de mi gráfico de contribuciones de GitHub. Come cuando hago commits, crece con los meses y va perdiendo el color si la dejo sin comer. Una tarea de GitHub Actions la vuelve a dibujar cada 6 horas.
 
@@ -31,7 +31,7 @@ A los 10 días se queda dormida y del todo gris, pero nunca se muere: el siguien
 3. Pega esta línea en el [README de tu perfil](https://docs.github.com/es/account-and-profile/how-tos/profile-customization/managing-your-profile-readme) cambiando `TU_USUARIO`:
 
    ```md
-   ![Mi mascota](https://raw.githubusercontent.com/TU_USUARIO/mascota-de-commits/main/mascota.svg)
+   ![Mi mascota](https://raw.githubusercontent.com/TU_USUARIO/mascota-de-commits/tarjeta/mascota.svg)
    ```
 
 ## Hazla tuya
@@ -51,7 +51,7 @@ A los 10 días se queda dormida y del todo gris, pero nunca se muere: el siguien
 
 Para probar tus cambios sin conexión, ejecuta `python galeria.py` y abre `galeria/index.html`: verás todos los estados con datos inventados. Las pruebas se pasan con `python -m unittest`. Hace falta Python 3.10 o posterior y nada más.
 
-La tarea guarda la mascota con un commit propio, así que haz `git pull` antes de subir tus cambios.
+La tarea guarda la mascota con commits a tu nombre, pero en una rama aparte, `tarjeta`. GitHub no cuenta los de esa rama, así que tu mascota no puede alimentarse sola.
 
 ## Si no come
 

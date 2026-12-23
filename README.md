@@ -24,6 +24,10 @@ Su ánimo depende de cuánto hace que no come:
 
 A los 10 días se queda dormida y del todo gris, pero nunca se muere: el siguiente commit la despierta.
 
+## Pruébala en tu PC
+
+Descarga [comi.exe](https://github.com/aleeejannoo/mascota-de-commits/releases/latest/download/comi.exe) para Windows, ábrelo y escribe tu usuario de GitHub: tu mascota se abrirá en el navegador. No pide contraseña, porque mira tu gráfico público. Como el programa no está firmado, Windows puede avisar de que no lo reconoce; si te fías, pulsa **Más información** y después **Ejecutar de todas formas**.
+
 ## Adopta una
 
 1. [Crea tu copia](https://github.com/aleeejannoo/mascota-de-commits/generate) con el nombre `mascota-de-commits` y déjala pública para que se vea en tu perfil. Mejor así que con un fork: GitHub no cuenta los commits de los forks y apaga sus tareas programadas.
@@ -50,6 +54,8 @@ A los 10 días se queda dormida y del todo gris, pero nunca se muere: el siguien
 - **Carácter:** sus frases y los días que aguanta sin comer están en `mascota.go`. Si cambias esos días, cambia también los de `TestAnimo` en `mascota_test.go`.
 
 Para probar tus cambios sin conexión, ejecuta `go run . --galeria` y abre `galeria/index.html`: verás todos los estados con datos inventados. Las pruebas se pasan con `go test`, y GitHub las repite cada vez que subes cambios. Solo hace falta [Go](https://go.dev/dl/) 1.26 o posterior.
+
+Si publicas una versión en la sección **Releases** de tu copia, GitHub compila un `comi.exe` con tus cambios y se lo añade en un minuto o dos.
 
 La tarea guarda la mascota con commits a tu nombre, pero en una rama aparte, `tarjeta`. GitHub no cuenta los de esa rama, así que tu mascota no puede alimentarse sola.
 

@@ -7,7 +7,6 @@ import (
 	"html"
 	"log"
 	"math"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -123,7 +122,7 @@ text { fill: var(--texto); font: 15px -apple-system, BlinkMacSystemFont, "Segoe 
 
 // leer lee un dibujo: una lista de filas de texto.
 func leer(nombre string) []string {
-	datos, err := os.ReadFile("dibujos/" + nombre + ".txt")
+	datos, err := incluidos.ReadFile("dibujos/" + nombre + ".txt")
 	if err != nil {
 		log.Fatal(err)
 	}

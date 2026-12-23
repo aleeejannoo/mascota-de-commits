@@ -1,0 +1,24 @@
+name: Preparar comi.exe
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write # para poder añadir comi.exe a la versión
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: go test ./...
+      - name: Compilar
+        run: go build -trimpath -buildvcs=false -o comi.exe . # así sale idéntico en cualquier equipo
+        env:
+          GOOS: windows
+          GOARCH: amd64
+      - name: Añadirlo a la versión
+        run: gh release upload "$GITHUB_REF_NAME" comi.exe --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

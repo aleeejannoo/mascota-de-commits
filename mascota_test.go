@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -191,5 +192,67 @@ func TestPedirDiasAvisaDeLoQueNoEntiende(t *testing.T) {
 		if dias, err := pedirDias("comi", "clave"); err == nil {
 			t.Errorf("%s: no avisa y da %v", nombre, dias)
 		}
+	}
+}
+
+// casilla es un día del gráfico público de un perfil, tal como lo sirve GitHub.
+func casilla(id, fecha, nivel, aviso string) string {
+	return fmt.Sprintf(`<td tabindex="0" data-date="%s" id="%s" data-level="%s" role="gridcell"></td>
+		<tool-tip id="tooltip-%s" for="%s" popover="manual" class="sr-only">%s on December 1st.</tool-tip>`, fecha, id, nivel, id, id, aviso)
+}
+
+func TestInterpretarGrafico(t *testing.T) {
+	dias, err := interpretarGrafico(casilla("dia-3-0", "2026-12-23", "4", "1,234 contributions") +
+		casilla("dia-1-0", "2026-12-21", "0", "No contributions") + casilla("dia-2-0", "2026-12-22", "1", "1 contribution"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if esperados := []Dia{{hoyDeMentira.AddDate(0, 0, -2), 0, 0}, {hoyDeMentira.AddDate(0, 0, -1), 1, 1}, {hoyDeMentira, 1234, 4}}; !slices.Equal(dias, esperados) {
+		t.Errorf("entiende %v, esperaba %v", dias, esperados)
+	}
+	for nombre, pagina := range map[string]string{
+		"una página sin gráfico": `<html>Hola</html>`,
+		"una fecha imposible":    casilla("dia-1-0", "2026-02-30", "0", "No contributions"),
+		"un nivel que no existe": casilla("dia-1-0", "2026-12-23", "5", "9 contributions"),
+		"un aviso distinto":      casilla("dia-1-0", "2026-12-23", "1", "Una contribución"),
+	} {
+		if dias, err := interpretarGrafico(pagina); err == nil {
+			t.Errorf("%s: no avisa y da %v", nombre, dias)
+		}
+	}
+}
+
+func TestPedirGrafico(t *testing.T) {
+	servidor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/users/comi/contributions" {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprint(w, casilla("dia-3-0", "2026-12-23", "4", "5 contributions"))
+	}))
+	t.Cleanup(servidor.Close)
+	t.Setenv("GITHUB_SERVER_URL", servidor.URL)
+	if dias, err := pedirGrafico("comi"); err != nil || !slices.Equal(dias, []Dia{{hoyDeMentira, 5, 4}}) {
+		t.Errorf("entiende %v con el error %v", dias, err)
+	}
+	if _, err := pedirGrafico("nadie/../comi"); err == nil || !strings.Contains(err.Error(), "no encuentro a nadie/../comi") {
+		t.Errorf("con un usuario que no existe da el error %v", err)
+	}
+}
+
+func TestFuncionaEnCualquierCarpeta(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("config.json", []byte(`{"de": "otro programa"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir("dibujos", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := leerConfig(); err != nil {
+		t.Error(err)
+	}
+	dias := ultimosDias(1)
+	if svg := dibujar(calcularEstado(dias, configDePrueba), dias, "Comi", "Hola"); !strings.Contains(svg, "mascota") {
+		t.Error("no dibuja a la mascota")
 	}
 }

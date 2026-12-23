@@ -27,7 +27,7 @@ A los 10 días se queda dormida y del todo gris, pero nunca se muere: el siguien
 ## Adopta una
 
 1. [Crea tu copia](https://github.com/aleeejannoo/mascota-de-commits/generate) con el nombre `mascota-de-commits` y déjala pública para que se vea en tu perfil. Mejor así que con un fork: GitHub no cuenta los commits de los forks y apaga sus tareas programadas.
-2. En la pestaña **Actions** de tu copia, abre **Dar de comer a la mascota** y pulsa **Run workflow** para dibujarla por primera vez. Después se actualiza sola.
+2. Espera un minuto y recarga la página: tu mascota aparecerá dibujada al principio. Si no sale, entra en la pestaña **Actions**, abre **Dar de comer a la mascota** y pulsa **Run workflow**.
 3. Pega esta línea en el [README de tu perfil](https://docs.github.com/es/account-and-profile/how-tos/profile-customization/managing-your-profile-readme) cambiando `TU_USUARIO`:
 
    ```md

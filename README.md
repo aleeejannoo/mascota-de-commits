@@ -26,8 +26,8 @@ A los 10 días se queda dormida y del todo gris, pero nunca se muere: el siguien
 
 ## Adopta una
 
-1. Haz un fork de este repositorio.
-2. Entra en la pestaña **Actions** de tu fork y activa las tareas, que vienen apagadas. Después abre **Dar de comer a la mascota** y pulsa **Run workflow**.
+1. [Crea tu copia](https://github.com/aleeejannoo/mascota-de-commits/generate) con el nombre `mascota-de-commits` y déjala pública para que se vea en tu perfil. Mejor así que con un fork: GitHub no cuenta los commits de los forks y apaga sus tareas programadas.
+2. En la pestaña **Actions** de tu copia, abre **Dar de comer a la mascota** y pulsa **Run workflow** para dibujarla por primera vez. Después se actualiza sola.
 3. Pega esta línea en el [README de tu perfil](https://docs.github.com/es/account-and-profile/how-tos/profile-customization/managing-your-profile-readme) cambiando `TU_USUARIO`:
 
    ```md
@@ -47,12 +47,16 @@ A los 10 días se queda dormida y del todo gris, pero nunca se muere: el siguien
   ..##--ooo##..
   ```
 
-- **Carácter:** sus frases y los días que aguanta sin comer están en `mascota.go`.
+- **Carácter:** sus frases y los días que aguanta sin comer están en `mascota.go`. Si cambias esos días, cambia también los de `TestAnimo` en `mascota_test.go`.
 
-Para probar tus cambios sin conexión, ejecuta `go run . --galeria` y abre `galeria/index.html`: verás todos los estados con datos inventados. Las pruebas se pasan con `go test`. Solo hace falta [Go](https://go.dev/dl/) 1.26 o posterior.
+Para probar tus cambios sin conexión, ejecuta `go run . --galeria` y abre `galeria/index.html`: verás todos los estados con datos inventados. Las pruebas se pasan con `go test`, y GitHub las repite cada vez que subes cambios. Solo hace falta [Go](https://go.dev/dl/) 1.26 o posterior.
 
 La tarea guarda la mascota con commits a tu nombre, pero en una rama aparte, `tarjeta`. GitHub no cuenta los de esa rama, así que tu mascota no puede alimentarse sola.
 
 ## Si no come
 
 GitHub [solo cuenta un commit](https://docs.github.com/es/account-and-profile/how-tos/contribution-settings/troubleshooting-missing-contributions) si está en la rama principal, no es de un fork y lleva un correo que tengas en tu cuenta. Puede tardar hasta 24 horas en aparecer. Los de repositorios privados cuentan si [los muestras en tu perfil](https://docs.github.com/es/account-and-profile/how-tos/contribution-settings/manage-visibility-settings-for-private-contributions-and-achievements).
+
+## Licencia
+
+[MIT](LICENSE): puedes usarla, cambiarla y compartirla si mantienes el aviso de autor.

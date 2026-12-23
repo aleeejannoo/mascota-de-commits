@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Días sin comer a partir de los que cambia de ánimo.
@@ -125,8 +126,15 @@ func pedirDias(usuario, token string) ([]Dia, error) {
 			if err != nil {
 				return nil, err
 			}
-			dias = append(dias, Dia{fecha, d.ContributionCount, slices.Index(niveles, d.ContributionLevel)})
+			nivel := slices.Index(niveles, d.ContributionLevel)
+			if nivel < 0 {
+				return nil, fmt.Errorf("GitHub usa un nivel de contribuciones que no conozco: %q", d.ContributionLevel)
+			}
+			dias = append(dias, Dia{fecha, d.ContributionCount, nivel})
 		}
+	}
+	if len(dias) == 0 {
+		return nil, errors.New("GitHub ha respondido sin ningún día de contribuciones")
 	}
 	return dias, nil
 }
@@ -210,15 +218,38 @@ func frase(e Estado) string {
 }
 
 func leerConfig() (Config, error) {
-	var config Config
 	datos, err := os.ReadFile("config.json")
 	if err != nil {
-		return config, err
+		return Config{}, err
 	}
+	return interpretarConfig(datos)
+}
+
+// interpretarConfig entiende el contenido de config.json y avisa si algo no cuadra.
+// Un dato que falta o que tiene el nombre mal escrito llega aquí vacío o a cero.
+func interpretarConfig(datos []byte) (Config, error) {
+	var config Config
 	if err := json.Unmarshal(datos, &config); err != nil {
 		return config, fmt.Errorf("config.json está mal escrito: %w", err)
 	}
+	config.Nombre = sinInvisibles(config.Nombre)
+	if config.Nombre == "" {
+		return config, errors.New("config.json no vale: falta el nombre")
+	}
+	if config.JovenDesde < 1 || config.AdultaDesde <= config.JovenDesde {
+		return config, errors.New("config.json no vale: tienen que estar joven_desde (1 o más) y adulta_desde (mayor que joven_desde)")
+	}
 	return config, nil
+}
+
+// sinInvisibles quita los caracteres de control, que no se ven y romperían el SVG.
+func sinInvisibles(texto string) string {
+	return strings.TrimSpace(strings.Map(func(letra rune) rune {
+		if unicode.IsControl(letra) || letra == '\uFFFE' || letra == '\uFFFF' {
+			return -1
+		}
+		return letra
+	}, texto))
 }
 
 // dibujarMascota dibuja la mascota de un usuario en mascota.svg y escribe lo que dice.

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Todo se coloca en una cuadrícula como la del gráfico de GitHub. La fila 0 es
@@ -126,7 +127,11 @@ func leer(nombre string) []string {
 	if err != nil {
 		log.Fatal(err)
 	}
-	return strings.Fields(string(datos))
+	filas := strings.Fields(string(datos))
+	if len(filas) == 0 {
+		log.Fatalf("dibujos/%s.txt está vacío", nombre)
+	}
+	return filas
 }
 
 // palidecer acerca un color a su gris equivalente.
@@ -248,8 +253,12 @@ func pintarTextos(e Estado, nombre, frase string) string {
 	lineas := lineaBocadillo.FindAllStringSubmatch(frase, -1)
 	altura := 20*len(lineas) + 20
 	pico := 60 + altura - 28
+	encoger := "" // un nombre largo se hace más pequeño para no pisar a la mascota
+	if letras := utf8.RuneCountInString(nombre); letras > 16 {
+		encoger = fmt.Sprintf(` style="font-size: %.1fpx"`, 22*16/float64(letras))
+	}
 	var svg strings.Builder
-	fmt.Fprintf(&svg, `<text class="nombre" x="%d" y="44">%s<tspan class="detalle" dx="8">%s</tspan></text>`, margen, html.EscapeString(nombre), e.Etapa)
+	fmt.Fprintf(&svg, `<text class="nombre"%s x="%d" y="44">%s<tspan class="detalle" dx="8">%s</tspan></text>`, encoger, margen, html.EscapeString(nombre), e.Etapa)
 	fmt.Fprintf(&svg, `<rect class="n0" x="%d" y="60" width="214" height="%d" rx="8"/>`, margen, altura)
 	fmt.Fprintf(&svg, `<path class="n0" d="M237 %dl11 9l-11 9z"/>`, pico)
 	for i, linea := range lineas {

@@ -4,6 +4,9 @@ package main
 
 import (
 	"encoding/xml"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -114,12 +117,79 @@ func TestTodosLosEstadosDanUnSVGValido(t *testing.T) {
 }
 
 func TestElNombrePuedeLlevarCualquierCaracter(t *testing.T) {
+	config, err := interpretarConfig([]byte(`{"nombre": "Pan & <\"Tomate\">\n\u0007\uffff", "joven_desde": 50, "adulta_desde": 250}`))
+	if err != nil {
+		t.Fatal(err)
+	}
 	dias := ultimosDias(1)
-	svg := dibujar(calcularEstado(dias, configDePrueba), dias, `Pan & <"Tomate">`, "Hola")
+	svg := dibujar(calcularEstado(dias, config), dias, config.Nombre, "Hola")
 	if err := xml.Unmarshal([]byte(svg), &struct{}{}); err != nil {
 		t.Error(err)
 	}
 	if !strings.Contains(svg, "Pan &amp; &lt;") {
 		t.Error("el nombre no aparece escapado")
+	}
+}
+
+func TestUnNombreLargoSeEncoge(t *testing.T) {
+	dias := ultimosDias(1)
+	for letras, encoge := range map[int]bool{4: false, 16: false, 17: true, 60: true} {
+		svg := dibujar(calcularEstado(dias, configDePrueba), dias, strings.Repeat("ñ", letras), "Hola")
+		if strings.Contains(svg, `<text class="nombre" style="font-size:`) != encoge {
+			t.Errorf("con %d letras, encogerse debería ser %t", letras, encoge)
+		}
+	}
+}
+
+func TestConfig(t *testing.T) {
+	config, err := interpretarConfig([]byte(`{"nombre": "Comi", "joven_desde": 50, "adulta_desde": 250}`))
+	if err != nil || config != configDePrueba {
+		t.Errorf("la config de siempre da %+v y el error %v", config, err)
+	}
+	for nombre, texto := range map[string]string{
+		"sin nombre":          `{"joven_desde": 50, "adulta_desde": 250}`,
+		"sin joven_desde":     `{"nombre": "Comi", "adulta_desde": 250}`,
+		"sin adulta_desde":    `{"nombre": "Comi", "joven_desde": 50}`,
+		"un dato mal escrito": `{"nombre": "Comi", "joven_dsde": 50, "adulta_desde": 250}`,
+		"los dos al revés":    `{"nombre": "Comi", "joven_desde": 250, "adulta_desde": 50}`,
+		"una coma de más":     `{"nombre": "Comi", "joven_desde": 50, "adulta_desde": 250,}`,
+	} {
+		if config, err := interpretarConfig([]byte(texto)); err == nil {
+			t.Errorf("%s: no avisa y da %+v", nombre, config)
+		}
+	}
+}
+
+// responder pone un GitHub de mentira que contesta siempre con estos días.
+func responder(t *testing.T, dias string) {
+	servidor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprintf(w, `{"data":{"user":{"contributionsCollection":{"contributionCalendar":{"weeks":[{"contributionDays":[%s]}]}}}}}`, dias)
+	}))
+	t.Cleanup(servidor.Close)
+	t.Setenv("GITHUB_GRAPHQL_URL", servidor.URL)
+}
+
+func TestPedirDias(t *testing.T) {
+	responder(t, `{"date":"2026-12-22","contributionCount":0,"contributionLevel":"NONE"},
+		{"date":"2026-12-23","contributionCount":5,"contributionLevel":"FOURTH_QUARTILE"}`)
+	dias, err := pedirDias("comi", "clave")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if esperados := []Dia{{hoyDeMentira.AddDate(0, 0, -1), 0, 0}, {hoyDeMentira, 5, 4}}; !slices.Equal(dias, esperados) {
+		t.Errorf("entiende %v, esperaba %v", dias, esperados)
+	}
+}
+
+func TestPedirDiasAvisaDeLoQueNoEntiende(t *testing.T) {
+	for nombre, respuesta := range map[string]string{
+		"ningún día":             ``,
+		"un nivel que no existe": `{"date":"2026-12-23","contributionCount":5,"contributionLevel":"FIFTH_QUARTILE"}`,
+		"una fecha imposible":    `{"date":"2026-02-30","contributionCount":5,"contributionLevel":"NONE"}`,
+	} {
+		responder(t, respuesta)
+		if dias, err := pedirDias("comi", "clave"); err == nil {
+			t.Errorf("%s: no avisa y da %v", nombre, dias)
+		}
 	}
 }

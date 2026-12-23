@@ -37,7 +37,7 @@ A los 10 días se queda dormida y del todo gris, pero nunca se muere: el siguien
 ## Hazla tuya
 
 - **Nombre y ritmo de crecimiento:** en `config.json`.
-- **Aspecto:** los archivos de `dibujos/` son texto y cada letra es un cuadradito de un color. Los colores están al principio de `dibujar.py`. Esta es la cabeza de la bebé:
+- **Aspecto:** los archivos de `dibujos/` son texto y cada letra es un cuadradito de un color. Los colores están al principio de `dibujar.go`. Esta es la cabeza de la bebé:
 
   ```
   .......hh....
@@ -47,9 +47,9 @@ A los 10 días se queda dormida y del todo gris, pero nunca se muere: el siguien
   ..##--ooo##..
   ```
 
-- **Carácter:** sus frases y los días que aguanta sin comer están en `mascota.py`.
+- **Carácter:** sus frases y los días que aguanta sin comer están en `mascota.go`.
 
-Para probar tus cambios sin conexión, ejecuta `python galeria.py` y abre `galeria/index.html`: verás todos los estados con datos inventados. Las pruebas se pasan con `python -m unittest`. Hace falta Python 3.10 o posterior y nada más.
+Para probar tus cambios sin conexión, ejecuta `go run . --galeria` y abre `galeria/index.html`: verás todos los estados con datos inventados. Las pruebas se pasan con `go test`. Solo hace falta [Go](https://go.dev/dl/) 1.26 o posterior.
 
 La tarea guarda la mascota con commits a tu nombre, pero en una rama aparte, `tarjeta`. GitHub no cuenta los de esa rama, así que tu mascota no puede alimentarse sola.
 

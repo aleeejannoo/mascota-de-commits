@@ -1,0 +1,265 @@
+// Una mascota que come commits.
+//
+// Lee las contribuciones de un usuario de GitHub, decide cómo se encuentra la
+// mascota y la dibuja en mascota.svg. No hay que instalar nada aparte de Go.
+package main
+
+import (
+	"bytes"
+	"cmp"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Días sin comer a partir de los que cambia de ánimo.
+const (
+	hambrientaDesde = 2
+	tristeDesde     = 4
+	dormidaDesde    = 10
+)
+
+const consulta = `
+query($usuario: String!) {
+  user(login: $usuario) {
+    contributionsCollection {
+      contributionCalendar {
+        weeks { contributionDays { date contributionCount contributionLevel } }
+      }
+    }
+  }
+}
+`
+
+var niveles = []string{"NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"}
+
+// Config es lo que se puede ajustar en config.json.
+type Config struct {
+	Nombre      string `json:"nombre"`
+	JovenDesde  int    `json:"joven_desde"`
+	AdultaDesde int    `json:"adulta_desde"`
+}
+
+type Dia struct {
+	Fecha   time.Time
+	Bocados int // contribuciones de ese día
+	Nivel   int // intensidad del verde en GitHub, de 0 a 4
+}
+
+type Estado struct {
+	Etapa        string
+	Animo        string
+	BocadosHoy   int
+	DiasSinComer int
+	Racha        int
+	Total        int
+	Faltan       int     // bocados hasta la siguiente etapa; 0 si ya no crece más
+	Progreso     float64 // camino recorrido hasta la siguiente etapa, de 0 a 1
+}
+
+// Respuesta es lo que contesta GitHub, con la misma forma que la consulta.
+type Respuesta struct {
+	Errors []struct{ Message string }
+	Data   struct {
+		User struct {
+			ContributionsCollection struct {
+				ContributionCalendar struct {
+					Weeks []struct {
+						ContributionDays []struct {
+							Date              string
+							ContributionCount int
+							ContributionLevel string
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// pedirDias pide a GitHub el último año de contribuciones, del día más antiguo a hoy.
+func pedirDias(usuario, token string) ([]Dia, error) {
+	cuerpo, err := json.Marshal(map[string]any{
+		"query":     consulta,
+		"variables": map[string]string{"usuario": usuario},
+	})
+	if err != nil {
+		return nil, err
+	}
+	api := cmp.Or(os.Getenv("GITHUB_GRAPHQL_URL"), "https://api.github.com/graphql")
+	peticion, err := http.NewRequest(http.MethodPost, api, bytes.NewReader(cuerpo))
+	if err != nil {
+		return nil, err
+	}
+	peticion.Header.Set("Authorization", "Bearer "+token)
+	peticion.Header.Set("User-Agent", "mascota-de-commits")
+
+	cliente := http.Client{Timeout: 30 * time.Second}
+	respuesta, err := cliente.Do(peticion)
+	if err != nil {
+		return nil, fmt.Errorf("no he podido conectar con GitHub: %w", err)
+	}
+	defer respuesta.Body.Close()
+	if respuesta.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("GitHub ha rechazado la petición (%s)", respuesta.Status)
+	}
+	var datos Respuesta
+	if err := json.NewDecoder(respuesta.Body).Decode(&datos); err != nil {
+		return nil, fmt.Errorf("no entiendo la respuesta de GitHub: %w", err)
+	}
+	if len(datos.Errors) > 0 {
+		return nil, fmt.Errorf("GitHub ha respondido con un error: %s", datos.Errors[0].Message)
+	}
+
+	var dias []Dia
+	for _, semana := range datos.Data.User.ContributionsCollection.ContributionCalendar.Weeks {
+		for _, d := range semana.ContributionDays {
+			fecha, err := time.Parse(time.DateOnly, d.Date)
+			if err != nil {
+				return nil, err
+			}
+			dias = append(dias, Dia{fecha, d.ContributionCount, slices.Index(niveles, d.ContributionLevel)})
+		}
+	}
+	return dias, nil
+}
+
+// calcularEstado resume el último año en lo que hace falta para dibujar la mascota.
+func calcularEstado(dias []Dia, config Config) Estado {
+	total := 0
+	for _, dia := range dias {
+		total += dia.Bocados
+	}
+	hoy := len(dias) - 1
+	sinComer := 0
+	for i := hoy; i >= 0 && dias[i].Bocados == 0; i-- {
+		sinComer++
+	}
+	// El día de hoy aún no ha terminado: si está vacío, todavía no rompe la racha.
+	ultimo := hoy
+	if dias[hoy].Bocados == 0 {
+		ultimo--
+	}
+	racha := 0
+	for i := ultimo; i >= 0 && dias[i].Bocados > 0; i-- {
+		racha++
+	}
+
+	etapa, inicio, fin := "adulta", 0, total
+	switch {
+	case total == 0:
+		etapa, fin = "huevo", 1
+	case total < config.JovenDesde:
+		etapa, fin = "bebé", config.JovenDesde
+	case total < config.AdultaDesde:
+		etapa, inicio, fin = "joven", config.JovenDesde, config.AdultaDesde
+	}
+
+	animo := "contenta"
+	switch {
+	case total == 0:
+		animo = "esperando"
+	case sinComer >= dormidaDesde:
+		animo = "dormida"
+	case sinComer >= tristeDesde:
+		animo = "triste"
+	case sinComer >= hambrientaDesde:
+		animo = "hambrienta"
+	}
+
+	return Estado{
+		Etapa:        etapa,
+		Animo:        animo,
+		BocadosHoy:   dias[hoy].Bocados,
+		DiasSinComer: sinComer,
+		Racha:        racha,
+		Total:        total,
+		Faltan:       fin - total,
+		Progreso:     float64(total-inicio) / float64(fin-inicio),
+	}
+}
+
+// frase es lo que dice la mascota. Cada \n es un salto de línea en el bocadillo.
+func frase(e Estado) string {
+	switch e.Animo {
+	case "esperando":
+		return "Toc, toc. Sácame de aquí\ncon tu primer commit."
+	case "hambrienta":
+		return fmt.Sprintf("Llevo %d días sin comer.\n¿Me das un commit?", e.DiasSinComer)
+	case "triste":
+		return fmt.Sprintf("Llevo %d días sin comer.\n¿Te has olvidado de mí?", e.DiasSinComer)
+	case "dormida":
+		return fmt.Sprintf("Zzz... %d días sin comer.\nUn commit y me despierto.", e.DiasSinComer)
+	}
+	switch {
+	case e.BocadosHoy > 0 && e.Racha >= 7:
+		return fmt.Sprintf("¡%d días seguidos!\nQué buena vida.", e.Racha)
+	case e.BocadosHoy > 0:
+		return fmt.Sprintf("¡Ñam!\nHoy llevo %s.", contar(e.BocadosHoy, "bocado", "bocados"))
+	case e.Racha >= 3:
+		return fmt.Sprintf("Racha de %d días.\n¿La seguimos hoy?", e.Racha)
+	}
+	return "Ayer cené bien.\n¿Qué hay hoy?"
+}
+
+func leerConfig() (Config, error) {
+	var config Config
+	datos, err := os.ReadFile("config.json")
+	if err != nil {
+		return config, err
+	}
+	if err := json.Unmarshal(datos, &config); err != nil {
+		return config, fmt.Errorf("config.json está mal escrito: %w", err)
+	}
+	return config, nil
+}
+
+// dibujarMascota dibuja la mascota de un usuario en mascota.svg y escribe lo que dice.
+func dibujarMascota(usuario, token string) error {
+	if usuario == "" {
+		return errors.New("dime de quién es la mascota con --usuario")
+	}
+	if token == "" {
+		return errors.New("falta la variable de entorno GITHUB_TOKEN")
+	}
+	config, err := leerConfig()
+	if err != nil {
+		return err
+	}
+	dias, err := pedirDias(usuario, token)
+	if err != nil {
+		return err
+	}
+	estado := calcularEstado(dias, config)
+	dice := frase(estado)
+	svg := dibujar(estado, dias, config.Nombre, dice)
+	if err := os.WriteFile("mascota.svg", []byte(svg), 0o644); err != nil {
+		return err
+	}
+	fmt.Printf("%s (%s): %s\n", config.Nombre, estado.Etapa, strings.ReplaceAll(dice, "\n", " "))
+	return nil
+}
+
+func main() {
+	log.SetFlags(0) // los errores salen sin la fecha delante
+	usuario := flag.String("usuario", os.Getenv("GITHUB_REPOSITORY_OWNER"), "tu usuario de GitHub")
+	galeria := flag.Bool("galeria", false, "dibuja todos sus estados en galeria/, con datos inventados")
+	flag.Parse()
+
+	var err error
+	if *galeria {
+		err = dibujarGaleria()
+	} else {
+		err = dibujarMascota(*usuario, os.Getenv("GITHUB_TOKEN"))
+	}
+	if err != nil {
+		log.Fatal(err)
+	}
+}

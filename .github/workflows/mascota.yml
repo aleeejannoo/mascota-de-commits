@@ -5,7 +5,7 @@ on:
     - cron: "17 */6 * * *" # cada 6 horas; GitHub puede retrasarse un poco
   push:
     branches: [main]
-    paths: ["*.py", "config.json", "dibujos/**", ".github/workflows/mascota.yml"]
+    paths: ["*.go", "go.mod", "config.json", "dibujos/**", ".github/workflows/mascota.yml"]
   workflow_dispatch: # añade el botón "Run workflow" en la pestaña Actions
 
 permissions:
@@ -24,7 +24,7 @@ jobs:
           USUARIO: ${{ github.repository_owner }}
           CORREO: ${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com
         run: |
-          mensaje="$(python3 mascota.py)"
+          mensaje="$(go run .)"
           echo "$mensaje"
           mv mascota.svg "$RUNNER_TEMP"
           # Estos commits van a tu nombre, pero en una rama aparte: GitHub solo cuenta

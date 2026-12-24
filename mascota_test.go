@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 var configDePrueba = Config{Nombre: "Comi", JovenDesde: 50, AdultaDesde: 250}
@@ -76,21 +77,96 @@ func TestAnimo(t *testing.T) {
 
 func TestEtapa(t *testing.T) {
 	casos := []struct {
-		total  int
-		etapa  string
-		faltan int
+		total int
+		etapa string
+		meta  int
 	}{
-		{0, "huevo", 1}, {1, "bebé", 49}, {49, "bebé", 1}, {50, "joven", 200},
-		{249, "joven", 1}, {250, "adulta", 0}, {5000, "adulta", 0},
+		{0, "huevo", 1}, {1, "bebé", 50}, {49, "bebé", 50}, {50, "joven", 250},
+		{249, "joven", 250}, {250, "adulta", 0}, {5000, "adulta", 0},
 	}
 	for _, caso := range casos {
-		estado := estadoDe(caso.total)
-		if estado.Etapa != caso.etapa || estado.Faltan != caso.faltan {
-			t.Errorf("con %d bocados es %s y le faltan %d, esperaba %s y %d",
-				caso.total, estado.Etapa, estado.Faltan, caso.etapa, caso.faltan)
+		if estado := estadoDe(caso.total); estado.Etapa != caso.etapa || estado.Meta != caso.meta {
+			t.Errorf("con %d bocados es %s y su meta es %d, esperaba %s y %d",
+				caso.total, estado.Etapa, estado.Meta, caso.etapa, caso.meta)
 		}
-		if estado.Progreso < 0 || estado.Progreso > 1 {
-			t.Errorf("con %d bocados el progreso es %g, esperaba entre 0 y 1", caso.total, estado.Progreso)
+	}
+}
+
+func TestUltimaComida(t *testing.T) { // hoyDeMentira es miércoles
+	for dias, esperado := range map[int]string{0: "miércoles", 1: "martes", 3: "domingo", 4: "sábado", 9: "lunes"} {
+		if dia := semana[estadoDe(comerYEsperar(1, dias)...).UltimaComida.Weekday()]; dia != esperado {
+			t.Errorf("tras %d días sin comer, dice que comió el %s y esperaba el %s", dias, dia, esperado)
+		}
+	}
+}
+
+func TestLasFrasesCabenEnElBocadillo(t *testing.T) {
+	for _, bocados := range [][]int{
+		{0}, {1}, {1234}, {1, 0}, {1, 1, 1, 0}, slices.Repeat([]int{1}, 365), append(slices.Repeat([]int{1}, 364), 0),
+		comerYEsperar(1, hambrientaDesde), comerYEsperar(1, tristeDesde), comerYEsperar(1, 364),
+	} {
+		dice := frase(estadoDe(bocados...))
+		if lineas := lineaBocadillo.FindAllString(dice, -1); len(lineas) > 4 {
+			t.Errorf("%q ocupa %d líneas y solo caben 4", dice, len(lineas))
+		}
+	}
+}
+
+func TestGorro(t *testing.T) {
+	for fecha, gorro := range map[string]bool{
+		"2026-12-14": false, "2026-12-15": true, "2026-12-31": true,
+		"2027-01-01": true, "2027-01-06": true, "2027-01-07": false,
+		"2027-01-15": false, "2027-07-01": false,
+	} {
+		hoy, err := time.Parse(time.DateOnly, fecha)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for etapa, conGorro := range map[string]bool{"huevo": false, "bebé": gorro, "joven": gorro, "adulta": gorro} {
+			svg := pintarMascota(Estado{Etapa: etapa, Animo: "contenta"}, hoy)
+			if strings.Contains(svg, coloresGorro[0].color) != conGorro {
+				t.Errorf("el %s, llevar gorro (%s) debería ser %t", fecha, etapa, conGorro)
+			}
+		}
+	}
+}
+
+func TestPie(t *testing.T) {
+	casos := []struct {
+		estado Estado
+		texto  string
+		llenos int
+	}{
+		{Estado{Etapa: "huevo", Meta: 1}, "1 commit para nacer", 0},
+		{Estado{Etapa: "bebé", Total: 1, Meta: 50}, "1 de 50 bocados para crecer", 0},
+		{Estado{Etapa: "joven", Total: 249, Meta: 250}, "249 de 250 bocados para crecer", 9},
+		{Estado{Etapa: "joven", Total: 1234, Meta: 10000}, "1.234 de 10.000 bocados", 1},
+		{Estado{Etapa: "adulta", Total: 1234}, "1.234 bocados en un año", 10},
+	}
+	for _, caso := range casos {
+		svg := pintarPie(caso.estado)
+		if llenos := strings.Count(svg, `class="n3"`); llenos != caso.llenos || !strings.Contains(svg, ">"+caso.texto+"<") {
+			t.Errorf("con %+v salen %d cuadraditos llenos y %s; esperaba %d y %q", caso.estado, llenos, svg, caso.llenos, caso.texto)
+		}
+	}
+}
+
+func TestBocadillo(t *testing.T) {
+	for frase, lineas := range map[string][]string{
+		"Hola":                                 {"Hola"},
+		"Hola,\n¿qué tal?":                     {"Hola,", "¿qué tal?"},
+		"Una frase larga se reparte sola":      {"Una frase larga se", "reparte sola"},
+		"Supercalifragilisticoespialidoso, sí": {"Supercalifragilisti", "coespialidoso, sí"},
+		"<b> & \"yo\"":                         {"&lt;b&gt; &amp; &#34;yo&#34;"},
+	} {
+		svg := pintarBocadillo(Estado{Etapa: "bebé"}, frase)
+		for _, linea := range lineas {
+			if !strings.Contains(svg, ">"+linea+"</text>") {
+				t.Errorf("%q no se reparte en %q: %s", frase, lineas, svg)
+			}
+		}
+		if n := strings.Count(svg, "<text"); n != len(lineas) {
+			t.Errorf("%q ocupa %d líneas, esperaba %d", frase, n, len(lineas))
 		}
 	}
 }
@@ -134,9 +210,9 @@ func TestElNombrePuedeLlevarCualquierCaracter(t *testing.T) {
 
 func TestUnNombreLargoSeEncoge(t *testing.T) {
 	dias := ultimosDias(1)
-	for letras, encoge := range map[int]bool{4: false, 16: false, 17: true, 60: true} {
+	for letras, encoge := range map[int]bool{4: false, 14: false, 15: true, 60: true} {
 		svg := dibujar(calcularEstado(dias, configDePrueba), dias, strings.Repeat("ñ", letras), "Hola")
-		if strings.Contains(svg, `<text class="nombre" style="font-size:`) != encoge {
+		if strings.Contains(svg, `<text class="nombre contenta" style="font-size:`) != encoge {
 			t.Errorf("con %d letras, encogerse debería ser %t", letras, encoge)
 		}
 	}
@@ -171,8 +247,8 @@ func responder(t *testing.T, dias string) {
 }
 
 func TestPedirDias(t *testing.T) {
-	responder(t, `{"date":"2026-12-22","contributionCount":0,"contributionLevel":"NONE"},
-		{"date":"2026-12-23","contributionCount":5,"contributionLevel":"FOURTH_QUARTILE"}`)
+	responder(t, `{"date":"2026-10-13","contributionCount":0,"contributionLevel":"NONE"},
+		{"date":"2026-10-14","contributionCount":5,"contributionLevel":"FOURTH_QUARTILE"}`)
 	dias, err := pedirDias("comi", "clave")
 	if err != nil {
 		t.Fatal(err)
@@ -185,7 +261,7 @@ func TestPedirDias(t *testing.T) {
 func TestPedirDiasAvisaDeLoQueNoEntiende(t *testing.T) {
 	for nombre, respuesta := range map[string]string{
 		"ningún día":             ``,
-		"un nivel que no existe": `{"date":"2026-12-23","contributionCount":5,"contributionLevel":"FIFTH_QUARTILE"}`,
+		"un nivel que no existe": `{"date":"2026-10-14","contributionCount":5,"contributionLevel":"FIFTH_QUARTILE"}`,
 		"una fecha imposible":    `{"date":"2026-02-30","contributionCount":5,"contributionLevel":"NONE"}`,
 	} {
 		responder(t, respuesta)
@@ -202,8 +278,8 @@ func casilla(id, fecha, nivel, aviso string) string {
 }
 
 func TestInterpretarGrafico(t *testing.T) {
-	dias, err := interpretarGrafico(casilla("dia-3-0", "2026-12-23", "4", "1,234 contributions") +
-		casilla("dia-1-0", "2026-12-21", "0", "No contributions") + casilla("dia-2-0", "2026-12-22", "1", "1 contribution"))
+	dias, err := interpretarGrafico(casilla("dia-3-0", "2026-10-14", "4", "1,234 contributions") +
+		casilla("dia-1-0", "2026-10-12", "0", "No contributions") + casilla("dia-2-0", "2026-10-13", "1", "1 contribution"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,8 +289,8 @@ func TestInterpretarGrafico(t *testing.T) {
 	for nombre, pagina := range map[string]string{
 		"una página sin gráfico": `<html>Hola</html>`,
 		"una fecha imposible":    casilla("dia-1-0", "2026-02-30", "0", "No contributions"),
-		"un nivel que no existe": casilla("dia-1-0", "2026-12-23", "5", "9 contributions"),
-		"un aviso distinto":      casilla("dia-1-0", "2026-12-23", "1", "Una contribución"),
+		"un nivel que no existe": casilla("dia-1-0", "2026-10-14", "5", "9 contributions"),
+		"un aviso distinto":      casilla("dia-1-0", "2026-10-14", "1", "Una contribución"),
 	} {
 		if dias, err := interpretarGrafico(pagina); err == nil {
 			t.Errorf("%s: no avisa y da %v", nombre, dias)
@@ -228,7 +304,7 @@ func TestPedirGrafico(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		fmt.Fprint(w, casilla("dia-3-0", "2026-12-23", "4", "5 contributions"))
+		fmt.Fprint(w, casilla("dia-3-0", "2026-10-14", "4", "5 contributions"))
 	}))
 	t.Cleanup(servidor.Close)
 	t.Setenv("GITHUB_SERVER_URL", servidor.URL)

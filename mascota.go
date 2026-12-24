@@ -59,10 +59,10 @@ type Estado struct {
 	Animo        string
 	BocadosHoy   int
 	DiasSinComer int
+	UltimaComida time.Time // el último día que comió
 	Racha        int
 	Total        int
-	Faltan       int     // bocados hasta la siguiente etapa; 0 si ya no crece más
-	Progreso     float64 // camino recorrido hasta la siguiente etapa, de 0 a 1
+	Meta         int // bocados que pide la siguiente etapa; 0 si ya no crece más
 }
 
 // Respuesta es lo que contesta GitHub, con la misma forma que la consulta.
@@ -160,14 +160,14 @@ func calcularEstado(dias []Dia, config Config) Estado {
 		racha++
 	}
 
-	etapa, inicio, fin := "adulta", 0, total
+	etapa, meta := "adulta", 0
 	switch {
 	case total == 0:
-		etapa, fin = "huevo", 1
+		etapa, meta = "huevo", 1
 	case total < config.JovenDesde:
-		etapa, fin = "bebé", config.JovenDesde
+		etapa, meta = "bebé", config.JovenDesde
 	case total < config.AdultaDesde:
-		etapa, inicio, fin = "joven", config.JovenDesde, config.AdultaDesde
+		etapa, meta = "joven", config.AdultaDesde
 	}
 
 	animo := "contenta"
@@ -187,34 +187,39 @@ func calcularEstado(dias []Dia, config Config) Estado {
 		Animo:        animo,
 		BocadosHoy:   dias[hoy].Bocados,
 		DiasSinComer: sinComer,
+		UltimaComida: dias[hoy].Fecha.AddDate(0, 0, -sinComer),
 		Racha:        racha,
 		Total:        total,
-		Faltan:       fin - total,
-		Progreso:     float64(total-inicio) / float64(fin-inicio),
+		Meta:         meta,
 	}
 }
 
+var semana = []string{"domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"}
+
 // frase es lo que dice la mascota. Cada \n es un salto de línea en el bocadillo.
+// Dice el día de la semana en vez de «hoy» o «ayer» porque la tarjeta puede tardar
+// horas en actualizarse, y mientras tanto dejaría de ser verdad.
 func frase(e Estado) string {
 	switch e.Animo {
 	case "esperando":
-		return "Toc, toc. Sácame de aquí\ncon tu primer commit."
+		return "Toc, toc.\nSácame de aquí\ncon un commit."
 	case "hambrienta":
-		return fmt.Sprintf("Llevo %d días sin comer.\n¿Me das un commit?", e.DiasSinComer)
+		return fmt.Sprintf("Llevo %d días\nsin comer.\n¿Me das un commit?", e.DiasSinComer)
 	case "triste":
-		return fmt.Sprintf("Llevo %d días sin comer.\n¿Te has olvidado de mí?", e.DiasSinComer)
+		return fmt.Sprintf("Llevo %d días\nsin comer. ¿Te has\nolvidado de mí?", e.DiasSinComer)
 	case "dormida":
-		return fmt.Sprintf("Zzz... %d días sin comer.\nUn commit y me despierto.", e.DiasSinComer)
+		return fmt.Sprintf("Zzz... %d días\nsin comer. Con un\ncommit despierto.", e.DiasSinComer)
 	}
+	dia := semana[e.UltimaComida.Weekday()]
 	switch {
 	case e.BocadosHoy > 0 && e.Racha >= 7:
 		return fmt.Sprintf("¡%d días seguidos!\nQué buena vida.", e.Racha)
 	case e.BocadosHoy > 0:
-		return fmt.Sprintf("¡Ñam!\nHoy llevo %s.", contar(e.BocadosHoy, "bocado", "bocados"))
+		return fmt.Sprintf("¡Ñam! El %s\ncomí %s.", dia, contar(e.BocadosHoy, "bocado", "bocados"))
 	case e.Racha >= 3:
-		return fmt.Sprintf("Racha de %d días.\n¿La seguimos hoy?", e.Racha)
+		return fmt.Sprintf("Racha de %d días.\n¿La seguimos?", e.Racha)
 	}
-	return "Ayer cené bien.\n¿Qué hay hoy?"
+	return fmt.Sprintf("El %s cené\nbien. ¿Repetimos?", dia)
 }
 
 func leerConfig() (Config, error) {

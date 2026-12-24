@@ -6,23 +6,17 @@ Comi vive encima de mi gráfico de contribuciones de GitHub. Come cuando hago co
 
 ## Cómo es su vida
 
-Un bocado es una contribución de las que GitHub pinta en verde: commits, pull requests, issues y revisiones de código. Su etapa depende de los bocados del último año.
+Un bocado es una contribución de las que GitHub pinta en verde: commits, pull requests, issues y revisiones de código. Su etapa depende de los bocados del último año:
 
-| Huevo | Bebé, desde 1 bocado |
-|---|---|
-| ![Huevo](galeria/huevo.svg) | ![Bebé](galeria/bebe.svg) |
+![Huevo al empezar, bebé desde 1 bocado, joven desde 50 y adulta desde 250](galeria/etapas.svg)
 
-| Joven, desde 50 | Adulta, desde 250 |
-|---|---|
-| ![Joven](galeria/joven.svg) | ![Adulta](galeria/adulta.svg) |
+Su ánimo depende de cuánto hace que no come, y el cielo cambia con él:
 
-Su ánimo depende de cuánto hace que no come:
+![Contenta si come a diario, hambrienta a los 2 días, triste a los 4 y dormida a los 10](galeria/animos.svg)
 
-| Hambrienta, a los 2 días | Triste, a los 4 |
-|---|---|
-| ![Hambrienta](galeria/hambrienta.svg) | ![Triste](galeria/triste.svg) |
+Dormida se queda del todo gris, pero nunca se muere: el siguiente commit la despierta.
 
-A los 10 días se queda dormida y del todo gris, pero nunca se muere: el siguiente commit la despierta.
+El suelo que pisa son mis últimos meses de contribuciones: cada cuadradito es un día, más verde cuanto más hice, y los mejores días dan flor. Del 15 de diciembre al 6 de enero lleva gorro de Navidad.
 
 ## Pruébala en tu PC
 
@@ -41,7 +35,7 @@ Descarga [comi.exe](https://github.com/aleeejannoo/mascota-de-commits/releases/l
 ## Hazla tuya
 
 - **Nombre y ritmo de crecimiento:** en `config.json`.
-- **Aspecto:** los archivos de `dibujos/` son texto y cada letra es un cuadradito de un color. Los colores están al principio de `dibujar.go`. Esta es la cabeza de la bebé:
+- **Aspecto:** los archivos de `dibujos/` son texto y cada letra es un cuadradito de un color. Los colores están al principio de `dibujar.go`, y el cielo y el suelo, en `paisaje.go`. Esta es la cabeza de la bebé:
 
   ```
   .......hh....
@@ -51,11 +45,14 @@ Descarga [comi.exe](https://github.com/aleeejannoo/mascota-de-commits/releases/l
   ..##--ooo##..
   ```
 
-- **Carácter:** sus frases y los días que aguanta sin comer están en `mascota.go`. Si cambias esos días, cambia también los de `TestAnimo` en `mascota_test.go`.
+- **Carácter:** sus frases y los días que aguanta sin comer están en `mascota.go`. En el bocadillo caben cuatro líneas de unas 19 letras.
+- **Gorro:** las fechas en que lo lleva están en la función `llevaGorro` de `dibujar.go`.
 
-Para probar tus cambios sin conexión, ejecuta `go run . --galeria` y abre `galeria/index.html`: verás todos los estados con datos inventados. Las pruebas se pasan con `go test`, y GitHub las repite cada vez que subes cambios. Solo hace falta [Go](https://go.dev/dl/) 1.26 o posterior.
+Si cambias los días que aguanta sin comer o las fechas del gorro, cambia también `TestAnimo` o `TestGorro` en `mascota_test.go`.
 
-Si publicas una versión en la sección **Releases** de tu copia, GitHub compila un `comi.exe` con tus cambios y se lo añade en un minuto o dos.
+Para probar tus cambios sin conexión, ejecuta `go run . --galeria` y abre `galeria/index.html`: verás todos los estados con datos inventados. Así también se actualizan las dos imágenes de este README. Las pruebas se pasan con `go test`, y GitHub las repite cada vez que subes cambios. Solo hace falta [Go](https://go.dev/dl/) 1.26 o posterior.
+
+Si publicas una versión en la sección **Releases** de tu copia, GitHub compila un `comi.exe` con tus cambios y se lo añade en unos minutos.
 
 La tarea guarda la mascota con commits a tu nombre, pero en una rama aparte, `tarjeta`. GitHub no cuenta los de esa rama, así que tu mascota no puede alimentarse sola.
 

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{if .Tarjeta}}La mascota de {{.Usuario}}{{else}}{{.Nombre}}{{end}}</title>
+<link rel="icon" href="{{.Icono}}">
+<style>
+:root { --fondo: #f6f8fa; --caja: #ffffff; --texto: #1f2328; --suave: #59636e; --borde: #d1d9e0; --verde: #1f883d; --rojo: #d1242f }
+@media (prefers-color-scheme: dark) {
+  :root { --fondo: #010409; --caja: #0d1117; --texto: #f0f6fc; --suave: #9198a1; --borde: #3d444d; --verde: #238636; --rojo: #f85149 }
+}
+body { margin: 0; background: var(--fondo); color: var(--texto); font: 18px/1.4 "Segoe UI", system-ui, sans-serif }
+main { box-sizing: border-box; min-height: 100vh; padding: 24px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 24px; text-align: center; overflow-wrap: anywhere }
+h1, p { margin: 0 }
+h1 { font-size: 28px; font-weight: 400; line-height: 1.2 }
+.icono { width: 128px; image-rendering: pixelated }
+.tarjeta { width: max(300px, min(100%, 760px, (100vh - 250px) * 1.45)); height: auto }
+form { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px }
+input, button { box-sizing: border-box; height: 46px; padding: 0 18px; border: 1px solid var(--borde); border-radius: 8px;
+  background: var(--caja); color: inherit; font: inherit }
+input { width: 260px }
+input::placeholder { color: var(--suave); opacity: 1 }
+button { font-weight: 600; cursor: pointer }
+.ver { background: var(--verde); border-color: transparent; color: #ffffff }
+.error { color: var(--rojo) }
+.nota { color: var(--suave); font-size: 15px }
+</style>
+<main>
+{{if .Tarjeta}}
+  <h1>La mascota de <b>{{.Usuario}}</b></h1>
+  <img class="tarjeta" src="{{.Tarjeta}}" alt="{{.Dice}}" width="478" height="330">
+{{else}}
+  <img class="icono" src="{{.Icono}}" alt="">
+  <h1><b>{{.Nombre}}</b>, la mascota que come commits</h1>
+  {{if .Error}}
+  <p class="error" role="alert">No ha salido bien: {{.Error}}.</p>
+  {{with .Detalle}}<p class="nota">{{.}}</p>{{end}}
+  {{else}}
+  <p>Escribe un usuario de GitHub, el tuyo o el de cualquiera, y verás a su mascota.</p>
+  {{end}}
+{{end}}
+  <form>
+    {{if .Tarjeta}}
+    <input name="usuario" placeholder="Otro usuario de GitHub" aria-label="Otro usuario de GitHub" required autocapitalize="off" spellcheck="false">
+    {{else}}
+    <input name="usuario" placeholder="Usuario de GitHub" aria-label="Usuario de GitHub" required autocapitalize="off" spellcheck="false" value="{{.Usuario}}" autofocus>
+    {{end}}
+    <button class="ver">Ver</button>
+    {{if .Tarjeta}}<button type="button" id="guardar">Guardar imagen</button>{{end}}
+  </form>
+  <p class="nota">Deja abierta la ventana negra mientras uses esta página.</p>
+</main>
+{{if .Tarjeta}}
+<script>
+// Guarda la tarjeta como PNG, al triple de su tamaño. Antes la vuelve a pintar quieta y con
+// los colores que se ven ahora, para que no salga a medio parpadeo ni en el modo que no toca.
+document.querySelector('#guardar').onclick = async () => {
+  const oscuro = matchMedia('(prefers-color-scheme: dark)').matches;
+  const svg = await (await fetch(document.querySelector('.tarjeta').src)).text();
+  const imagen = new Image();
+  imagen.onload = () => {
+    const lienzo = document.createElement('canvas');
+    lienzo.width = imagen.width * 3;
+    lienzo.height = imagen.height * 3;
+    lienzo.getContext('2d').drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
+    const enlace = document.createElement('a');
+    enlace.href = lienzo.toDataURL();
+    enlace.download = document.title + '.png';
+    enlace.click();
+  };
+  imagen.src = 'data:image/svg+xml,' + encodeURIComponent(svg
+    .replace('(prefers-color-scheme: dark)', oscuro ? 'all' : 'not all')
+    .replace('(prefers-reduced-motion: no-preference)', 'not all'));
+};
+</script>
+{{end}}

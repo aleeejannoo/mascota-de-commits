@@ -3,11 +3,16 @@
 package main
 
 import (
+	"bytes"
+	"debug/pe"
 	"encoding/xml"
 	"fmt"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -298,7 +303,8 @@ func TestInterpretarGrafico(t *testing.T) {
 	}
 }
 
-func TestPedirGrafico(t *testing.T) {
+// ponerPerfil pone un GitHub de mentira en el que solo existe el perfil de comi.
+func ponerPerfil(t *testing.T) {
 	servidor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/users/comi/contributions" {
 			http.NotFound(w, r)
@@ -308,11 +314,61 @@ func TestPedirGrafico(t *testing.T) {
 	}))
 	t.Cleanup(servidor.Close)
 	t.Setenv("GITHUB_SERVER_URL", servidor.URL)
+}
+
+func TestPedirGrafico(t *testing.T) {
+	ponerPerfil(t)
 	if dias, err := pedirGrafico("comi"); err != nil || !slices.Equal(dias, []Dia{{hoyDeMentira, 5, 4}}) {
 		t.Errorf("entiende %v con el error %v", dias, err)
 	}
 	if _, err := pedirGrafico("nadie/../comi"); err == nil || !strings.Contains(err.Error(), "no encuentro a nadie/../comi") {
 		t.Errorf("con un usuario que no existe da el error %v", err)
+	}
+}
+
+func TestPagina(t *testing.T) {
+	ponerPerfil(t)
+	const tarjeta = `<img class="tarjeta"`
+	for usuario, casos := range map[string]struct{ lleva, noLleva string }{
+		"":                     {`name="usuario"`, tarjeta},
+		"comi":                 {tarjeta, `role="alert"`},
+		" @comi ":              {tarjeta, `role="alert"`},
+		"nadie":                {"no encuentro a nadie en GitHub", tarjeta},
+		`"><script>x</script>`: {"no encuentro a &#34;&gt;&lt;script&gt;x", "<script>x"},
+	} {
+		respuesta := httptest.NewRecorder()
+		atender(respuesta, httptest.NewRequest(http.MethodGet, "/?usuario="+url.QueryEscape(usuario), nil))
+		pagina := respuesta.Body.String()
+		if !strings.Contains(pagina, casos.lleva) || strings.Contains(pagina, casos.noLleva) || !strings.HasSuffix(pagina, "\n") {
+			t.Errorf("con el usuario %q esperaba %q y no %q: %s", usuario, casos.lleva, casos.noLleva, pagina)
+		}
+	}
+}
+
+func TestGuardarImagenEncuentraLosEstilos(t *testing.T) { // la página cambia dos estilos de la tarjeta antes de guardarla
+	pagina, err := incluidos.ReadFile("pagina.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cambio := range regexp.MustCompile(`\.replace\('([^']+)'`).FindAllStringSubmatch(string(pagina), -1) {
+		if n := strings.Count(estilo, cambio[1]); n != 1 {
+			t.Errorf("pagina.html busca %q en los estilos de la tarjeta y aparece %d veces", cambio[1], n)
+		}
+	}
+}
+
+func TestIcono(t *testing.T) {
+	for _, lado := range ladosIcono {
+		if imagen, err := png.DecodeConfig(bytes.NewReader(dibujarIcono(lado))); err != nil || imagen.Width != lado || imagen.Height != lado {
+			t.Errorf("el icono de %d píxeles mide %d×%d, con el error %v", lado, imagen.Width, imagen.Height, err)
+		}
+	}
+	archivo, err := pe.NewFile(bytes.NewReader(empaquetarIcono()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recursos := archivo.Section(".rsrc"); recursos == nil || len(recursos.Relocs) != len(ladosIcono)+1 {
+		t.Errorf("el archivo .syso no lleva los %d tamaños del icono y su lista: %+v", len(ladosIcono), recursos)
 	}
 }
 

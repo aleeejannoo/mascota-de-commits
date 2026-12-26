@@ -13,8 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: go test ./...
+      - name: Dibujar el icono
+        run: go run . --icono # lo deja en un archivo .syso, que go build mete en comi.exe
       - name: Compilar
-        run: go build -trimpath -buildvcs=false -o comi.exe . # así sale idéntico en cualquier equipo
+        # Así sale idéntico en cualquier equipo y sin los datos para depurar, que ocupan 4 MB.
+        run: go build -trimpath -buildvcs=false -ldflags="-s -w" -o comi.exe .
         env:
           GOOS: windows
           GOARCH: amd64

@@ -20,7 +20,7 @@ El suelo que pisa son mis últimos meses de contribuciones: cada cuadradito es u
 
 ## Pruébala en tu PC
 
-Descarga [comi.exe](https://github.com/aleeejannoo/mascota-de-commits/releases/latest/download/comi.exe) para Windows, ábrelo y escribe tu usuario de GitHub: tu mascota se abrirá en el navegador. No pide contraseña, porque mira tu gráfico público. Como el programa no está firmado, Windows puede avisar de que no lo reconoce; si te fías, pulsa **Más información** y después **Ejecutar de todas formas**.
+Descarga [comi.exe](https://github.com/aleeejannoo/mascota-de-commits/releases/latest/download/comi.exe) para Windows y ábrelo: en tu navegador saldrá una página donde escribir un usuario de GitHub, el tuyo o el de cualquiera, para ver a su mascota y guardarla como imagen. No pide contraseña, porque mira el gráfico público. Como el programa no está firmado, Windows puede avisar de que no lo reconoce; si te fías, pulsa **Más información** y después **Ejecutar de todas formas**.
 
 ## Adopta una
 
@@ -47,6 +47,7 @@ Descarga [comi.exe](https://github.com/aleeejannoo/mascota-de-commits/releases/l
 
 - **Carácter:** sus frases y los días que aguanta sin comer están en `mascota.go`. En el bocadillo caben cuatro líneas de unas 19 letras.
 - **Gorro:** las fechas en que lo lleva están en la función `llevaGorro` de `dibujar.go`.
+- **`comi.exe`:** su página está en `pagina.html` y su icono es la bebé, tal como la dibujes. Para verlos, ejecuta `go run .`.
 
 Si cambias los días que aguanta sin comer o las fechas del gorro, cambia también `TestAnimo` o `TestGorro` en `mascota_test.go`.
 

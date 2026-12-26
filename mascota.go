@@ -257,12 +257,12 @@ func sinInvisibles(texto string) string {
 	}, texto))
 }
 
-// retratar dibuja la mascota de un usuario y escribe lo que dice. Sin token, mira su
-// gráfico público.
-func retratar(usuario, token string) (string, error) {
+// retratar dibuja la mascota de un usuario y cuenta en una línea cómo está. Sin token, mira
+// su gráfico público.
+func retratar(usuario, token string) (svg, dice string, err error) {
 	config, err := leerConfig()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	var dias []Dia
 	if token == "" {
@@ -271,20 +271,21 @@ func retratar(usuario, token string) (string, error) {
 		dias, err = pedirDias(usuario, token)
 	}
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	estado := calcularEstado(dias, config)
-	dice := frase(estado)
-	fmt.Printf("%s (%s): %s\n", config.Nombre, estado.Etapa, strings.ReplaceAll(dice, "\n", " "))
-	return dibujar(estado, dias, config.Nombre, dice), nil
+	bocadillo := frase(estado)
+	dice = fmt.Sprintf("%s (%s): %s", config.Nombre, estado.Etapa, strings.ReplaceAll(bocadillo, "\n", " "))
+	return dibujar(estado, dias, config.Nombre, bocadillo), dice, nil
 }
 
 // guardarMascota guarda en mascota.svg el dibujo de la mascota de un usuario.
 func guardarMascota(usuario, token string) error {
-	svg, err := retratar(usuario, token)
+	svg, dice, err := retratar(usuario, token)
 	if err != nil {
 		return err
 	}
+	fmt.Println(dice)
 	return os.WriteFile("mascota.svg", []byte(svg), 0o644)
 }
 
@@ -292,14 +293,17 @@ func main() {
 	log.SetFlags(0) // los errores salen sin la fecha delante
 	usuario := flag.String("usuario", os.Getenv("GITHUB_REPOSITORY_OWNER"), "tu usuario de GitHub")
 	galeria := flag.Bool("galeria", false, "dibuja todos sus estados en galeria/, con datos inventados")
+	icono := flag.Bool("icono", false, "guarda el icono donde go build lo encuentra al compilar comi.exe")
 	flag.Parse()
 
 	var err error
 	switch {
 	case *galeria:
 		err = dibujarGaleria()
+	case *icono:
+		err = guardarIcono()
 	case *usuario == "":
-		err = conversar()
+		err = abrirPagina()
 	default:
 		err = guardarMascota(*usuario, os.Getenv("GITHUB_TOKEN"))
 	}

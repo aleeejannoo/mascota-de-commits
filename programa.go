@@ -1,20 +1,21 @@
-// Comi como programa suelto: al abrir comi.exe pregunta de quién es la mascota, la
-// dibuja y la enseña. Mira el gráfico público del perfil, así que no pide ninguna clave.
+// Comi como programa suelto: al abrir comi.exe sale en el navegador una página que pregunta
+// de quién es la mascota y la enseña. Mira el gráfico público, así que no pide ninguna clave.
 
 package main
 
 import (
-	"bufio"
 	"cmp"
 	"embed"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"html/template"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
@@ -23,11 +24,13 @@ import (
 	"time"
 )
 
-// Al compilar a Comi, su config.json y sus dibujos se quedan dentro del programa. Así
-// funciona en cualquier carpeta, haya lo que haya en ella.
+// Al compilar a Comi, su config.json, sus dibujos y su página se quedan dentro del
+// programa. Así funciona en cualquier carpeta, haya lo que haya en ella.
 //
-//go:embed config.json dibujos/*.txt
+//go:embed config.json dibujos/*.txt pagina.html
 var incluidos embed.FS
+
+var plantilla = template.Must(template.ParseFS(incluidos, "pagina.html"))
 
 var (
 	casillas = regexp.MustCompile(`<td [^>]*data-date="([^"]+)" id="([^"]+)" data-level="(\d+)"`)
@@ -82,39 +85,63 @@ func interpretarGrafico(pagina string) ([]Dia, error) {
 	return dias, nil
 }
 
-// conversar es lo que pasa al abrir el programa con doble clic: pide usuarios y enseña
-// sus mascotas hasta que se pulsa Intro sin escribir nada.
-func conversar() error {
-	entrada := bufio.NewScanner(os.Stdin)
-	for {
-		fmt.Print("\nEscribe un usuario de GitHub para ver su mascota, o pulsa Intro para salir: ")
-		if !entrada.Scan() {
-			return errors.New("dime de quién es la mascota con --usuario")
-		}
-		usuario := strings.TrimPrefix(strings.TrimSpace(entrada.Text()), "@")
-		if usuario == "" {
-			return nil
-		}
-		svg, err := retratar(usuario, "")
-		if err == nil {
-			err = mostrar(svg)
-		}
-		if err != nil {
-			fmt.Println("No ha salido bien:", err)
-		}
-	}
+// Pagina es lo que rellena los huecos de pagina.html.
+type Pagina struct {
+	Nombre  string // el de la mascota
+	Icono   template.URL
+	Usuario string
+	Tarjeta template.URL
+	Dice    string
+	Error   string // lo que ha pasado si no hay tarjeta
+	Detalle string // y su parte técnica
 }
 
-// mostrar abre un dibujo en el navegador. Lo mete en una página, que se guarda con los
-// archivos temporales, porque Windows no siempre sabe con qué abrir un SVG.
-func mostrar(svg string) error {
-	pagina := `<!doctype html><meta charset="utf-8"><title>Tu mascota</title>` +
-		`<meta name="color-scheme" content="light dark">` + "\n" + svg
-	if err := os.WriteFile(filepath.Join(os.TempDir(), "mascota.html"), []byte(pagina), 0o644); err != nil {
+// incrustar convierte una imagen en una dirección que la lleva dentro.
+func incrustar(tipo string, imagen []byte) template.URL {
+	return template.URL("data:" + tipo + ";base64," + base64.StdEncoding.EncodeToString(imagen))
+}
+
+// atender prepara la página cada vez que el navegador la pide: con la mascota de un usuario
+// o, si todavía no hay ninguno, solo con el cuadro para escribirlo.
+func atender(w http.ResponseWriter, r *http.Request) {
+	config, err := leerConfig()
+	pagina := Pagina{
+		Nombre:  config.Nombre,
+		Icono:   incrustar("image/png", dibujarIcono(64)),
+		Usuario: strings.TrimPrefix(strings.TrimSpace(r.FormValue("usuario")), "@"),
+	}
+	if err == nil && pagina.Usuario != "" {
+		var svg string
+		if svg, pagina.Dice, err = retratar(pagina.Usuario, ""); err == nil {
+			pagina.Tarjeta = incrustar("image/svg+xml", []byte(svg))
+		}
+	}
+	if err != nil {
+		pagina.Error = err.Error()
+		if causa := errors.Unwrap(err); causa != nil {
+			pagina.Detalle = causa.Error()
+			pagina.Error = strings.TrimSuffix(pagina.Error, ": "+pagina.Detalle)
+		}
+	}
+	plantilla.Execute(w, pagina)
+}
+
+// abrirPagina es lo que pasa al abrir el programa con doble clic: enseña en el navegador
+// una página donde escribir un usuario y ver su mascota.
+func abrirPagina() error {
+	// 127.0.0.1 es este mismo ordenador, así que nadie más de la red puede entrar en la
+	// página. El 0 deja que el sistema elija una puerta que esté libre.
+	puerta, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
 		return err
 	}
-	programa := map[string]string{"windows": "explorer", "darwin": "open"}[runtime.GOOS]
-	orden := exec.Command(cmp.Or(programa, "xdg-open"), "mascota.html")
-	orden.Dir = os.TempDir()
-	return orden.Start()
+	direccion := "http://" + puerta.Addr().String()
+	fmt.Println("\nLa página de la mascota se ha abierto en tu navegador.")
+	fmt.Println("Si no la ves, entra en " + direccion)
+	fmt.Println("\nCuando termines, cierra esta ventana.")
+	navegador := map[string]string{"windows": "explorer", "darwin": "open"}[runtime.GOOS]
+	exec.Command(cmp.Or(navegador, "xdg-open"), direccion).Start() // si falla, queda escrita la dirección
+	rutas := http.NewServeMux()
+	rutas.HandleFunc("GET /{$}", atender)
+	return http.Serve(puerta, rutas)
 }
